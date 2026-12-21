@@ -44,6 +44,14 @@ class InMemoryQueueTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "now must be a finite number"):
             queue.enqueue("huge-time", {}, now=10 ** 10000)
 
+    def test_overflowing_lease_deadline_does_not_claim_job(self):
+        queue = InMemoryQueue()
+        queue.enqueue("overflow-lease", {}, now=1e308)
+        with self.assertRaisesRegex(ValueError, "lease deadline must be a finite number"):
+            queue.claim("worker", now=1e308, lease_seconds=1e308)
+        self.assertEqual(queue.get("overflow-lease").state, "pending")
+        self.assertEqual(queue.get("overflow-lease").attempts, 0)
+
     def test_mutating_returned_job_does_not_mutate_queue_state(self):
         queue = InMemoryQueue()
         returned = queue.enqueue("copy", {"items": [1]}, now=0)

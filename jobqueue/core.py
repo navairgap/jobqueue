@@ -42,6 +42,14 @@ def _finite_number(value: object, label: str) -> float:
     return converted
 
 
+def _finite_sum(left: float, right: float, label: str) -> float:
+    """Add two finite timestamps/durations without creating an infinite deadline."""
+    result = left + right
+    if not math.isfinite(result):
+        raise ValueError(f"{label} must be a finite number")
+    return result
+
+
 class InMemoryQueue:
     """A deterministic queue for exercising at-least-once worker semantics."""
 
@@ -103,12 +111,13 @@ class InMemoryQueue:
                 return None
 
             job = min(eligible, key=lambda item: (item.available_at, item.created_at, item.job_id))
+            lease_until = _finite_sum(timestamp, duration, "lease deadline")
             job.state = "running"
             job.attempts += 1
             job.lease_owner = worker_id
             job.lease_token = self._next_lease_token
             self._next_lease_token += 1
-            job.lease_until = timestamp + duration
+            job.lease_until = lease_until
             return deepcopy(job)
 
     def ack(self, job_id: str, lease_token: int, *, now: float) -> bool:
