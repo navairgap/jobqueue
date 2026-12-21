@@ -152,12 +152,14 @@ class InMemoryQueue:
             if not self._owns_live_lease(job, lease_token, timestamp):
                 return None
             assert job is not None
-            self._clear_lease(job)
             if job.attempts >= job.max_attempts:
+                self._clear_lease(job)
                 self._mark_dead(job)
                 return "dead"
+            available_at = _finite_sum(timestamp, delay, "retry availability")
+            self._clear_lease(job)
             job.state = "pending"
-            job.available_at = timestamp + delay
+            job.available_at = available_at
             return "retry"
 
     def get(self, job_id: str) -> Job | None:

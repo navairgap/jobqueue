@@ -58,6 +58,17 @@ class InMemoryQueueTests(unittest.TestCase):
         returned.payload["items"].append(2)
         self.assertEqual(queue.get("copy").payload, {"items": [1]})
 
+    def test_overflowing_retry_schedule_preserves_live_lease(self):
+        queue = InMemoryQueue()
+        queue.enqueue("overflow-retry", {}, now=1e308)
+        claimed = queue.claim("worker", now=1e308, lease_seconds=1e307)
+        with self.assertRaisesRegex(ValueError, "retry availability must be a finite number"):
+            queue.fail("overflow-retry", claimed.lease_token, now=1e308, retry_delay=1e308)
+        current = queue.get("overflow-retry")
+        self.assertEqual(current.state, "running")
+        self.assertEqual(current.lease_token, claimed.lease_token)
+        self.assertEqual(queue.fail("overflow-retry", claimed.lease_token, now=1e308), "retry")
+
     def test_boolean_and_non_integer_values_cannot_impersonate_lease_tokens(self):
         invalid_tokens = (True, 1.0, "1", 0, -1)
 
