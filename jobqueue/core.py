@@ -12,6 +12,9 @@ from threading import RLock
 from typing import Any
 
 
+MAX_JOB_ID_LENGTH = 256
+
+
 class DuplicateJob(ValueError):
     """A job ID is already present in this queue."""
 
@@ -67,8 +70,13 @@ class InMemoryQueue:
         max_attempts: int = 3,
     ) -> Job:
         timestamp = _finite_number(now, "now")
-        if not isinstance(job_id, str) or not job_id.strip():
-            raise ValueError("job_id must be a non-empty string")
+        if (
+            not isinstance(job_id, str)
+            or not job_id.strip()
+            or len(job_id) > MAX_JOB_ID_LENGTH
+            or not job_id.isprintable()
+        ):
+            raise ValueError(f"job_id must contain 1-{MAX_JOB_ID_LENGTH} printable characters")
         if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or max_attempts < 1:
             raise ValueError("max_attempts must be a positive integer")
         with self._lock:

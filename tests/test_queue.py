@@ -33,6 +33,13 @@ class InMemoryQueueTests(unittest.TestCase):
         self.assertFalse(queue.ack("lease-job", old.lease_token, now=2))
         self.assertTrue(queue.ack("lease-job", new.lease_token, now=3))
 
+    def test_job_ids_are_bounded_and_cannot_contain_control_characters(self):
+        queue = InMemoryQueue()
+        for job_id in ("", "   ", "line\nbreak", "x" * 257):
+            with self.subTest(job_id=job_id), self.assertRaisesRegex(ValueError, "job_id"):
+                queue.enqueue(job_id, {}, now=0)
+        self.assertEqual(queue.get("safe"), None)
+
     def test_duplicate_job_id_is_rejected_without_payload_deduplication(self):
         queue = InMemoryQueue()
         queue.enqueue("one", {"value": 1}, now=0)
